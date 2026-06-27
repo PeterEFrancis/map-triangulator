@@ -1,0 +1,1646 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Map Radius Plotter</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  >
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f1ea;
+      --panel: #fffdf8;
+      --panel-strong: #ffffff;
+      --ink: #1d2428;
+      --muted: #657178;
+      --line: #d9d5ca;
+      --line-strong: #b8c0b5;
+      --green: #16735c;
+      --green-dark: #0f5d4a;
+      --blue: #2857b8;
+      --orange: #d76a25;
+      --red: #b42318;
+      --shadow: 0 18px 45px rgba(42, 50, 44, 0.16);
+      --radius: 8px;
+      --sidebar: 390px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family:
+        Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: minmax(320px, var(--sidebar)) minmax(0, 1fr);
+      min-height: 100%;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-height: 100vh;
+      padding: 24px;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      z-index: 500;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      color: #16201d;
+      font-size: 1.45rem;
+      font-weight: 760;
+      line-height: 1.1;
+    }
+
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 42px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #f7f7f3;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .control-band {
+      display: grid;
+      gap: 16px;
+      padding: 16px;
+      background: var(--panel-strong);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 116px;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .coordinate-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 42px 42px;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    label,
+    .field-title {
+      color: #313d3a;
+      font-size: 0.82rem;
+      font-weight: 760;
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-height: 42px;
+      padding: 10px 11px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      background: #fffefa;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(40, 87, 184, 0.16);
+      background: #ffffff;
+    }
+
+    input::placeholder {
+      color: #929b9a;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      min-height: 42px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #efeee8;
+    }
+
+    .segment {
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 780;
+    }
+
+    .segment.is-active {
+      background: #ffffff;
+      color: var(--green-dark);
+      box-shadow: 0 1px 5px rgba(29, 36, 40, 0.14);
+    }
+
+    .palette {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .swatch {
+      position: relative;
+      height: 34px;
+      border: 1px solid rgba(18, 27, 29, 0.16);
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .swatch::after {
+      position: absolute;
+      inset: 7px;
+      border: 2px solid #ffffff;
+      border-radius: 5px;
+      content: "";
+      opacity: 0;
+    }
+
+    .swatch.is-active::after {
+      opacity: 1;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .actions.is-editing {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .list-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 10px 13px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 780;
+      line-height: 1;
+      transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+      white-space: nowrap;
+    }
+
+    .btn svg {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--green);
+      color: #ffffff;
+      box-shadow: 0 8px 18px rgba(22, 115, 92, 0.22);
+    }
+
+    .btn-primary:hover {
+      background: var(--green-dark);
+    }
+
+    .btn-secondary {
+      background: #f5f4ed;
+      border-color: var(--line);
+      color: #2d3a38;
+    }
+
+    .btn-secondary:hover {
+      background: #ebeae2;
+    }
+
+    .btn.is-active {
+      border-color: rgba(40, 87, 184, 0.34);
+      background: #edf4ff;
+      color: var(--blue);
+    }
+
+    .btn-danger {
+      background: #fff4f1;
+      border-color: #f0beb4;
+      color: var(--red);
+    }
+
+    .btn-danger:hover {
+      background: #ffe8e1;
+    }
+
+    .btn-icon {
+      width: 34px;
+      min-width: 34px;
+      height: 34px;
+      min-height: 34px;
+      padding: 0;
+      border-color: var(--line);
+      background: #f8f7f1;
+      color: #3f4848;
+    }
+
+    .btn-icon:hover {
+      background: #efeee8;
+    }
+
+    .btn-coordinate {
+      width: 42px;
+      min-width: 42px;
+      height: 42px;
+      min-height: 42px;
+      padding: 0;
+    }
+
+    .message {
+      display: none;
+      padding: 11px 12px;
+      border-radius: 7px;
+      background: #fff2ec;
+      color: var(--red);
+      font-size: 0.88rem;
+      font-weight: 680;
+      line-height: 1.35;
+    }
+
+    .message.is-visible {
+      display: block;
+    }
+
+    .entries {
+      display: grid;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    h2 {
+      margin: 0;
+      color: #283330;
+      font-size: 0.94rem;
+      font-weight: 800;
+    }
+
+    .entry-list {
+      display: grid;
+      gap: 10px;
+      max-height: 36vh;
+      overflow: auto;
+      padding-right: 2px;
+    }
+
+    .entry-card {
+      display: grid;
+      grid-template-columns: 12px minmax(0, 1fr) auto;
+      gap: 11px;
+      align-items: center;
+      min-height: 78px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fffefa;
+    }
+
+    .entry-card.is-editing {
+      border-color: rgba(40, 87, 184, 0.46);
+      background: #f5f9ff;
+      box-shadow: 0 0 0 3px rgba(40, 87, 184, 0.1);
+    }
+
+    .entry-color {
+      width: 12px;
+      height: 100%;
+      min-height: 52px;
+      border-radius: 999px;
+    }
+
+    .entry-main {
+      min-width: 0;
+    }
+
+    .entry-name {
+      overflow: hidden;
+      margin-bottom: 4px;
+      font-weight: 790;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .entry-meta {
+      display: grid;
+      gap: 2px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.3;
+    }
+
+    .entry-tools {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .empty-state {
+      padding: 22px 14px;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius);
+      color: var(--muted);
+      text-align: center;
+      font-size: 0.92rem;
+      font-weight: 650;
+    }
+
+    .map-wrap {
+      position: relative;
+      min-height: 100vh;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+      min-height: 100%;
+      background: #d8ded9;
+    }
+
+    .map-tools {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      display: flex;
+      gap: 8px;
+      z-index: 450;
+    }
+
+    .map-chip {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      z-index: 450;
+      max-width: min(440px, calc(100% - 36px));
+      padding: 9px 11px;
+      border: 1px solid rgba(40, 48, 46, 0.14);
+      border-radius: 7px;
+      background: rgba(255, 253, 248, 0.92);
+      color: #384542;
+      font-size: 0.82rem;
+      font-weight: 720;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 18px rgba(42, 50, 44, 0.13);
+    }
+
+    .leaflet-control-zoom a {
+      color: #2a3332;
+    }
+
+    .plot-center-icon {
+      background: transparent;
+      border: 0;
+      cursor: grab;
+    }
+
+    .plot-center-icon span {
+      display: block;
+      width: 18px;
+      height: 18px;
+      border: 3px solid #ffffff;
+      border-radius: 999px;
+      background: var(--plot-color);
+      box-shadow: 0 2px 9px rgba(20, 28, 27, 0.34);
+    }
+
+    .leaflet-dragging .plot-center-icon {
+      cursor: grabbing;
+    }
+
+    .current-location-icon {
+      background: transparent;
+      border: 0;
+    }
+
+    .current-location-icon span {
+      position: relative;
+      display: block;
+      width: 18px;
+      height: 18px;
+      border: 3px solid #ffffff;
+      border-radius: 999px;
+      background: var(--blue);
+      box-shadow: 0 2px 12px rgba(20, 28, 27, 0.34);
+    }
+
+    .current-location-icon span::after {
+      position: absolute;
+      inset: -8px;
+      border: 2px solid rgba(40, 87, 184, 0.36);
+      border-radius: inherit;
+      content: "";
+      animation: location-pulse 1.8s ease-out infinite;
+    }
+
+    @keyframes location-pulse {
+      from {
+        opacity: 0.8;
+        transform: scale(0.55);
+      }
+
+      to {
+        opacity: 0;
+        transform: scale(1.45);
+      }
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 860px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        min-height: auto;
+        padding: 18px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .map-wrap {
+        min-height: 62vh;
+      }
+
+      .entry-list {
+        max-height: 240px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .sidebar {
+        padding: 14px;
+      }
+
+      .field-row,
+      .range-row,
+      .list-actions {
+        grid-template-columns: 1fr;
+      }
+
+      .coordinate-row {
+        grid-template-columns: minmax(0, 1fr) 42px 42px;
+      }
+
+      .brand {
+        align-items: flex-start;
+      }
+
+      h1 {
+        font-size: 1.25rem;
+      }
+
+      .map-tools {
+        top: 12px;
+        right: 12px;
+      }
+
+      .map-chip {
+        left: 12px;
+        bottom: 12px;
+        max-width: calc(100% - 24px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <aside class="sidebar" aria-label="Circle controls">
+      <div class="brand">
+        <h1>Map Radius Plotter</h1>
+        <span class="count-pill" id="entryCount">0 plots</span>
+      </div>
+
+      <form class="control-band" id="plotForm">
+        <div class="field">
+          <label for="plotName">Label</label>
+          <input id="plotName" name="plotName" type="text" maxlength="48" placeholder="Site A">
+        </div>
+
+        <div class="field">
+          <label for="coordinates">Coordinates</label>
+          <div class="coordinate-row">
+            <input
+              id="coordinates"
+              name="coordinates"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="40.7128, -74.0060"
+              required
+            >
+            <button class="btn btn-icon btn-coordinate" id="useMapCenter" type="button" title="Use map center" aria-label="Use map center">
+              <i data-lucide="crosshair">+</i>
+            </button>
+            <button class="btn btn-icon btn-coordinate" id="useCurrentLocation" type="button" title="Use current location" aria-label="Use current location">
+              <i data-lucide="navigation">⌖</i>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <span class="field-title">Mode</span>
+            <div class="segmented" aria-label="Distance mode">
+              <button class="segment is-active" type="button" data-mode="radius">Radius</button>
+              <button class="segment" type="button" data-mode="range">Range</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="unit">Unit</label>
+            <select id="unit" name="unit">
+              <option value="m">meters</option>
+              <option value="km" selected>kilometers</option>
+              <option value="mi">miles</option>
+              <option value="ft">feet</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" id="radiusFields">
+          <label for="radius">Distance</label>
+          <input id="radius" name="radius" type="number" min="0" step="0.01" placeholder="5" required>
+        </div>
+
+        <div class="range-row" id="rangeFields" hidden>
+          <div class="field">
+            <label for="rangeMin">From</label>
+            <input id="rangeMin" name="rangeMin" type="number" min="0" step="0.01" placeholder="2">
+          </div>
+          <div class="field">
+            <label for="rangeMax">To</label>
+            <input id="rangeMax" name="rangeMax" type="number" min="0" step="0.01" placeholder="8">
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-title">Color</span>
+          <div class="palette" id="palette" aria-label="Circle color"></div>
+        </div>
+
+        <div class="message" id="message" role="alert"></div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="submitPlot" type="submit">
+            <i data-lucide="plus"></i>
+            Add Plot
+          </button>
+          <button class="btn btn-secondary" id="cancelEdit" type="button" hidden>
+            <i data-lucide="x"></i>
+            Cancel
+          </button>
+        </div>
+      </form>
+
+      <section class="entries" aria-label="Saved plots">
+        <div class="section-head">
+          <h2>Plots</h2>
+          <div class="list-actions">
+            <button class="btn btn-secondary" id="fitAll" type="button">
+              <i data-lucide="scan"></i>
+              Fit
+            </button>
+            <button class="btn btn-danger" id="clearAll" type="button">
+              <i data-lucide="trash-2"></i>
+              Clear
+            </button>
+          </div>
+        </div>
+        <div class="entry-list" id="entryList"></div>
+      </section>
+    </aside>
+
+    <section class="map-wrap" aria-label="Map">
+      <div id="map"></div>
+      <div class="map-tools">
+        <button class="btn btn-secondary" id="locateMe" type="button" title="Locate me" aria-label="Locate me">
+          <i data-lucide="navigation">⌖</i>
+        </button>
+      </div>
+      <div class="map-chip" id="mapChip">No point selected</div>
+    </section>
+  </main>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script>
+    const colors = [
+      { name: "green", value: "#16735c" },
+      { name: "blue", value: "#2857b8" },
+      { name: "orange", value: "#d76a25" },
+      { name: "red", value: "#b42318" },
+      { name: "violet", value: "#6d4cc2" }
+    ];
+
+    const units = {
+      m: { label: "m", meters: 1 },
+      km: { label: "km", meters: 1000 },
+      mi: { label: "mi", meters: 1609.344 },
+      ft: { label: "ft", meters: 0.3048 }
+    };
+
+    const DEFAULT_VIEW = {
+      center: [39.8283, -98.5795],
+      zoom: 4
+    };
+    const STORAGE_KEY = "map-radius-plotter-state-v1";
+    const EARTH_RADIUS_METERS = 6371008.8;
+    const CIRCLE_SEGMENTS = 128;
+
+    const state = {
+      mode: "radius",
+      color: colors[0].value,
+      entries: [],
+      lastSelected: null,
+      editingId: null
+    };
+
+    const currentLocation = {
+      marker: null,
+      accuracyCircle: null,
+      latlng: null,
+      accuracy: null,
+      watchId: null,
+      isWatching: false,
+      shouldCenter: false,
+      shouldFillCoordinates: false
+    };
+
+    const form = document.querySelector("#plotForm");
+    const nameInput = document.querySelector("#plotName");
+    const coordinatesInput = document.querySelector("#coordinates");
+    const unitInput = document.querySelector("#unit");
+    const radiusInput = document.querySelector("#radius");
+    const rangeMinInput = document.querySelector("#rangeMin");
+    const rangeMaxInput = document.querySelector("#rangeMax");
+    const radiusFields = document.querySelector("#radiusFields");
+    const rangeFields = document.querySelector("#rangeFields");
+    const message = document.querySelector("#message");
+    const palette = document.querySelector("#palette");
+    const entryList = document.querySelector("#entryList");
+    const entryCount = document.querySelector("#entryCount");
+    const actions = document.querySelector(".actions");
+    const submitPlotButton = document.querySelector("#submitPlot");
+    const cancelEditButton = document.querySelector("#cancelEdit");
+    const fitAllButton = document.querySelector("#fitAll");
+    const clearAllButton = document.querySelector("#clearAll");
+    const useMapCenterButton = document.querySelector("#useMapCenter");
+    const useCurrentLocationButton = document.querySelector("#useCurrentLocation");
+    const locateButton = document.querySelector("#locateMe");
+    const mapChip = document.querySelector("#mapChip");
+
+    const map = L.map("map", {
+      zoomControl: true,
+      worldCopyJump: true,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      wheelDebounceTime: 12,
+      wheelPxPerZoomLevel: 180
+    }).setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+
+    const plotLayer = L.featureGroup().addTo(map);
+    const currentLocationLayer = L.layerGroup().addTo(map);
+
+    init();
+
+    function init() {
+      bindEvents();
+      restorePageState();
+      renderPalette();
+      renderEntries();
+      updateEditControls();
+      refreshIcons();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll(".segment").forEach((button) => {
+        button.addEventListener("click", () => setMode(button.dataset.mode));
+      });
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        addEntry();
+      });
+      form.addEventListener("input", savePageState);
+      form.addEventListener("change", savePageState);
+      coordinatesInput.addEventListener("input", () => {
+        currentLocation.shouldFillCoordinates = false;
+      });
+
+      fitAllButton.addEventListener("click", fitPlots);
+      clearAllButton.addEventListener("click", clearPlots);
+      cancelEditButton.addEventListener("click", cancelEdit);
+      useMapCenterButton.addEventListener("click", () => {
+        setCoordinates(map.getCenter());
+      });
+      useCurrentLocationButton.addEventListener("click", requestCurrentLocation);
+
+      locateButton.addEventListener("click", requestCurrentLocation);
+
+      map.on("click", (event) => {
+        setCoordinates(event.latlng);
+      });
+
+      map.on("moveend zoomend", savePageState);
+      window.addEventListener("pagehide", stopLocationWatch);
+    }
+
+    function requestCurrentLocation() {
+      mapChip.textContent = "Locating...";
+      currentLocation.shouldCenter = true;
+      currentLocation.shouldFillCoordinates = true;
+      setLocationTrackingState(true);
+
+      if (currentLocation.latlng) {
+        setCoordinates(currentLocation.latlng, { source: "currentLocation" });
+        map.setView(currentLocation.latlng, Math.max(map.getZoom(), 13));
+        currentLocation.shouldCenter = false;
+      }
+
+      if (currentLocation.isWatching) {
+        restartLocationWatch();
+      } else {
+        startLocationWatch();
+      }
+    }
+
+    function startLocationWatch() {
+      if (!navigator.geolocation) {
+        handleLocationError();
+        return;
+      }
+
+      if (currentLocation.isWatching) return;
+
+      currentLocation.isWatching = true;
+      currentLocation.watchId = navigator.geolocation.watchPosition(
+        handleGeolocationPosition,
+        handleLocationError,
+        {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 30000
+        }
+      );
+    }
+
+    function stopLocationWatch() {
+      if (currentLocation.watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(currentLocation.watchId);
+      }
+      currentLocation.watchId = null;
+      currentLocation.isWatching = false;
+      setLocationTrackingState(false);
+    }
+
+    function handleGeolocationPosition(position) {
+      handleLocationFound({
+        latlng: L.latLng(position.coords.latitude, position.coords.longitude),
+        accuracy: position.coords.accuracy,
+        timestamp: position.timestamp
+      });
+    }
+
+    function restartLocationWatch() {
+      if (currentLocation.watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(currentLocation.watchId);
+      }
+      currentLocation.watchId = null;
+      currentLocation.isWatching = false;
+      startLocationWatch();
+    }
+
+    function handleLocationFound(event) {
+      updateCurrentLocation(event);
+
+      if (currentLocation.shouldFillCoordinates) {
+        setCoordinates(event.latlng, { source: "currentLocation" });
+      } else {
+        mapChip.textContent = `Current location ${formatCoord(event.latlng.lat)}, ${formatCoord(event.latlng.lng)}`;
+        clearMessage();
+      }
+
+      if (currentLocation.shouldCenter) {
+        map.setView(event.latlng, Math.max(map.getZoom(), 13));
+        currentLocation.shouldCenter = false;
+      }
+    }
+
+    function handleLocationError(event) {
+      if (!navigator.geolocation || event?.code === 1) {
+        stopLocationWatch();
+      }
+      showMessage(event?.message || "Location access is unavailable in this browser.");
+    }
+
+    function updateCurrentLocation(event) {
+      currentLocation.latlng = event.latlng;
+      currentLocation.accuracy = Number(event.accuracy) || 0;
+
+      if (!currentLocation.marker) {
+        currentLocation.marker = L.marker(event.latlng, {
+          icon: currentLocationIcon(),
+          zIndexOffset: 1100
+        }).addTo(currentLocationLayer);
+      } else {
+        currentLocation.marker.setLatLng(event.latlng);
+      }
+
+      if (!currentLocation.accuracyCircle) {
+        currentLocation.accuracyCircle = L.circle(event.latlng, {
+          radius: currentLocation.accuracy,
+          color: "#2857b8",
+          weight: 1,
+          fillColor: "#2857b8",
+          fillOpacity: 0.1,
+          interactive: false
+        }).addTo(currentLocationLayer);
+      } else {
+        currentLocation.accuracyCircle
+          .setLatLng(event.latlng)
+          .setRadius(currentLocation.accuracy);
+      }
+    }
+
+    function setLocationTrackingState(isActive) {
+      locateButton.classList.toggle("is-active", isActive);
+      useCurrentLocationButton.classList.toggle("is-active", isActive);
+    }
+
+    function setMode(mode, options = {}) {
+      const shouldPersist = options.persist !== false;
+      state.mode = mode === "range" ? "range" : "radius";
+      document.querySelectorAll(".segment").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.mode === state.mode);
+      });
+
+      const isRadius = state.mode === "radius";
+      radiusFields.hidden = !isRadius;
+      rangeFields.hidden = isRadius;
+      radiusInput.required = isRadius;
+      rangeMinInput.required = !isRadius;
+      rangeMaxInput.required = !isRadius;
+      clearMessage();
+      if (shouldPersist) savePageState();
+    }
+
+    function renderPalette() {
+      palette.innerHTML = "";
+      colors.forEach((color) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "swatch";
+        button.style.background = color.value;
+        button.title = color.name;
+        button.setAttribute("aria-label", color.name);
+        button.classList.toggle("is-active", state.color === color.value);
+        button.addEventListener("click", () => {
+          state.color = color.value;
+          renderPalette();
+          savePageState();
+        });
+        palette.appendChild(button);
+      });
+    }
+
+    function addEntry() {
+      const editingEntry = getEditingEntry();
+      const entry = buildEntryFromForm({
+        id: editingEntry?.id || getId(),
+        defaultName: editingEntry?.name || `Plot ${state.entries.length + 1}`
+      });
+      if (!entry) return;
+
+      if (editingEntry) {
+        replaceEntry(editingEntry, entry);
+      } else {
+        state.entries.push(entry);
+        drawEntry(entry);
+      }
+
+      resetFormAfterSubmit(entry.unit);
+      renderEntries();
+      fitPlots();
+      clearMessage();
+      savePageState();
+      coordinatesInput.focus();
+    }
+
+    function buildEntryFromForm({ id, defaultName }) {
+      const parsed = parseCoordinates(coordinatesInput.value);
+      if (!parsed) {
+        showMessage("Use decimal coordinates in latitude, longitude order.");
+        return null;
+      }
+
+      const unit = unitInput.value;
+      const entry = {
+        id,
+        name: nameInput.value.trim() || defaultName,
+        lat: parsed.lat,
+        lng: parsed.lng,
+        mode: state.mode,
+        unit,
+        color: state.color,
+        layers: []
+      };
+
+      if (state.mode === "radius") {
+        const radius = Number(radiusInput.value);
+        if (!Number.isFinite(radius) || radius <= 0) {
+          showMessage("Distance must be greater than zero.");
+          return null;
+        }
+        entry.radius = radius;
+        entry.radiusMeters = radius * units[unit].meters;
+      } else {
+        const rangeMin = Number(rangeMinInput.value);
+        const rangeMax = Number(rangeMaxInput.value);
+        if (!Number.isFinite(rangeMin) || !Number.isFinite(rangeMax) || rangeMin < 0 || rangeMax <= 0) {
+          showMessage("Range values must be zero or greater, with a positive upper distance.");
+          return null;
+        }
+        if (rangeMin >= rangeMax) {
+          showMessage("The range end must be greater than the range start.");
+          return null;
+        }
+        entry.rangeMin = rangeMin;
+        entry.rangeMax = rangeMax;
+        entry.rangeMinMeters = rangeMin * units[unit].meters;
+        entry.rangeMaxMeters = rangeMax * units[unit].meters;
+      }
+
+      return entry;
+    }
+
+    function replaceEntry(target, replacement) {
+      removeEntryLayers(target);
+      Object.keys(target).forEach((key) => {
+        if (!Object.prototype.hasOwnProperty.call(replacement, key)) {
+          delete target[key];
+        }
+      });
+      Object.assign(target, replacement);
+      drawEntry(target);
+    }
+
+    function resetFormAfterSubmit(unit) {
+      form.reset();
+      unitInput.value = unit;
+      state.editingId = null;
+      setMode(state.mode, { persist: false });
+      updateEditControls();
+    }
+
+    function drawEntry(entry) {
+      const center = [entry.lat, entry.lng];
+      const marker = L.marker(center, {
+        draggable: true,
+        icon: centerIcon(entry.color),
+        keyboard: true,
+        zIndexOffset: 1000
+      });
+
+      entry.centerMarker = marker;
+      entry.layers = [];
+      entry.circleLayers = [];
+      entry.layers.push(marker);
+      marker.addTo(plotLayer);
+      marker.on("drag", (event) => {
+        moveEntry(entry, event.target.getLatLng(), false);
+      });
+      marker.on("dragend", (event) => {
+        moveEntry(entry, event.target.getLatLng(), true);
+      });
+      marker.on("click", (event) => {
+        if (event.latlng) {
+          setCoordinates(event.latlng);
+        }
+      });
+
+      if (entry.mode === "radius") {
+        const circle = L.circle(center, {
+          radius: entry.radiusMeters,
+          color: entry.color,
+          weight: 2,
+          fillColor: entry.color,
+          fillOpacity: 0.16
+        });
+        bindPlotLayer(circle, entry);
+        entry.circleLayers.push(circle);
+        entry.layers.push(circle);
+        circle.addTo(plotLayer);
+      } else {
+        const rangeFill = L.polygon(rangeRingLatLngs(center, entry.rangeMinMeters, entry.rangeMaxMeters), {
+          stroke: false,
+          fillColor: entry.color,
+          fillOpacity: 0.13,
+          fillRule: "evenodd"
+        });
+        bindPlotLayer(rangeFill, entry);
+        const outer = L.circle(center, {
+          radius: entry.rangeMaxMeters,
+          color: entry.color,
+          weight: 2,
+          fillOpacity: 0
+        });
+        bindPlotLayer(outer, entry);
+        const inner = L.circle(center, {
+          radius: entry.rangeMinMeters,
+          color: entry.color,
+          weight: 2,
+          dashArray: "8 7",
+          fillOpacity: 0
+        });
+        bindPlotLayer(inner, entry);
+        entry.rangeFillLayer = rangeFill;
+        entry.circleLayers.push(outer, inner);
+        entry.layers.push(rangeFill, outer, inner);
+        rangeFill.addTo(plotLayer);
+        outer.addTo(plotLayer);
+        inner.addTo(plotLayer);
+      }
+    }
+
+    function bindPlotLayer(layer) {
+      layer.on("click", (event) => {
+        if (event.latlng) {
+          setCoordinates(event.latlng);
+        }
+      });
+    }
+
+    function centerIcon(color) {
+      return L.divIcon({
+        className: "plot-center-icon",
+        html: `<span style="--plot-color: ${color}"></span>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+        popupAnchor: [0, -9]
+      });
+    }
+
+    function currentLocationIcon() {
+      return L.divIcon({
+        className: "current-location-icon",
+        html: "<span></span>",
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+        popupAnchor: [0, -9]
+      });
+    }
+
+    function moveEntry(entry, latlng, shouldRenderList) {
+      entry.lat = Number(latlng.lat);
+      entry.lng = Number(latlng.lng);
+      const center = [entry.lat, entry.lng];
+
+      entry.circleLayers.forEach((layer) => {
+        layer.setLatLng(center);
+      });
+      if (entry.rangeFillLayer) {
+        entry.rangeFillLayer.setLatLngs(rangeRingLatLngs(center, entry.rangeMinMeters, entry.rangeMaxMeters));
+      }
+      setCoordinates(latlng, { persist: false });
+
+      if (shouldRenderList) {
+        renderEntries();
+        savePageState();
+      }
+    }
+
+    function renderEntries() {
+      entryList.innerHTML = "";
+      entryCount.textContent = `${state.entries.length} ${state.entries.length === 1 ? "plot" : "plots"}`;
+
+      if (state.entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "No plots yet.";
+        entryList.appendChild(empty);
+        refreshIcons();
+        return;
+      }
+
+      state.entries.forEach((entry) => {
+        const item = document.createElement("article");
+        item.className = "entry-card";
+        item.classList.toggle("is-editing", entry.id === state.editingId);
+
+        const color = document.createElement("span");
+        color.className = "entry-color";
+        color.style.background = entry.color;
+
+        const main = document.createElement("div");
+        main.className = "entry-main";
+
+        const title = document.createElement("div");
+        title.className = "entry-name";
+        title.textContent = entry.name;
+
+        const meta = document.createElement("div");
+        meta.className = "entry-meta";
+
+        const coords = document.createElement("span");
+        coords.textContent = `${formatCoord(entry.lat)}, ${formatCoord(entry.lng)}`;
+
+        const distance = document.createElement("span");
+        distance.textContent = entry.mode === "radius"
+          ? `${formatDistance(entry.radius)} ${units[entry.unit].label} radius`
+          : `${formatDistance(entry.rangeMin)}-${formatDistance(entry.rangeMax)} ${units[entry.unit].label} range`;
+
+        meta.append(coords, distance);
+        main.append(title, meta);
+
+        const tools = document.createElement("div");
+        tools.className = "entry-tools";
+
+        const edit = document.createElement("button");
+        edit.className = "btn btn-icon";
+        edit.type = "button";
+        edit.title = "Edit plot";
+        edit.setAttribute("aria-label", `Edit ${entry.name}`);
+        edit.innerHTML = '<i data-lucide="pencil"></i>';
+        edit.addEventListener("click", () => beginEdit(entry.id));
+
+        const remove = document.createElement("button");
+        remove.className = "btn btn-icon";
+        remove.type = "button";
+        remove.title = "Remove plot";
+        remove.setAttribute("aria-label", `Remove ${entry.name}`);
+        remove.innerHTML = '<i data-lucide="x">&times;</i>';
+        remove.addEventListener("click", () => removeEntry(entry.id));
+
+        tools.append(edit, remove);
+        item.append(color, main, tools);
+        entryList.appendChild(item);
+      });
+
+      refreshIcons();
+    }
+
+    function beginEdit(id) {
+      const entry = state.entries.find((item) => item.id === id);
+      if (!entry) return;
+
+      state.editingId = id;
+      nameInput.value = entry.name;
+      coordinatesInput.value = `${formatCoord(entry.lat)}, ${formatCoord(entry.lng)}`;
+      unitInput.value = entry.unit;
+      state.color = entry.color;
+      setMode(entry.mode, { persist: false });
+      renderPalette();
+
+      if (entry.mode === "radius") {
+        radiusInput.value = entry.radius;
+        rangeMinInput.value = "";
+        rangeMaxInput.value = "";
+      } else {
+        radiusInput.value = "";
+        rangeMinInput.value = entry.rangeMin;
+        rangeMaxInput.value = entry.rangeMax;
+      }
+
+      updateEditControls();
+      renderEntries();
+      setCoordinates({ lat: entry.lat, lng: entry.lng }, { persist: false });
+      savePageState();
+      coordinatesInput.focus();
+    }
+
+    function cancelEdit() {
+      const unit = unitInput.value;
+      state.editingId = null;
+      form.reset();
+      unitInput.value = unit;
+      setMode(state.mode, { persist: false });
+      updateEditControls();
+      renderEntries();
+      clearMessage();
+      savePageState();
+    }
+
+    function getEditingEntry() {
+      return state.entries.find((entry) => entry.id === state.editingId) || null;
+    }
+
+    function updateEditControls() {
+      const isEditing = Boolean(getEditingEntry());
+      actions.classList.toggle("is-editing", isEditing);
+      cancelEditButton.hidden = !isEditing;
+      submitPlotButton.innerHTML = isEditing
+        ? '<i data-lucide="save"></i>Save Changes'
+        : '<i data-lucide="plus"></i>Add Plot';
+      refreshIcons();
+    }
+
+    function removeEntry(id) {
+      const index = state.entries.findIndex((entry) => entry.id === id);
+      if (index === -1) return;
+
+      removeEntryLayers(state.entries[index]);
+      state.entries.splice(index, 1);
+      if (state.editingId === id) {
+        state.editingId = null;
+        updateEditControls();
+      }
+      renderEntries();
+      if (state.entries.length) fitPlots();
+      savePageState();
+    }
+
+    function removeEntryLayers(entry) {
+      (entry.layers || []).forEach((layer) => plotLayer.removeLayer(layer));
+      entry.layers = [];
+      entry.circleLayers = [];
+      entry.centerMarker = null;
+      entry.rangeFillLayer = null;
+    }
+
+    function clearPlots() {
+      state.entries = [];
+      state.editingId = null;
+      plotLayer.clearLayers();
+      updateEditControls();
+      renderEntries();
+      clearMessage();
+      savePageState();
+    }
+
+    function fitPlots() {
+      if (plotLayer.getLayers().length === 0) {
+        map.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom);
+        return;
+      }
+
+      const bounds = plotLayer.getBounds();
+      if (bounds.isValid()) {
+        map.fitBounds(bounds.pad(0.18), {
+          maxZoom: 14,
+          animate: true
+        });
+      }
+    }
+
+    function setCoordinates(latlng, options = {}) {
+      const shouldPersist = options.persist !== false;
+      if (options.source !== "currentLocation") {
+        currentLocation.shouldFillCoordinates = false;
+      }
+      const lat = Number(latlng.lat);
+      const lng = Number(latlng.lng);
+      state.lastSelected = { lat, lng };
+      coordinatesInput.value = `${formatCoord(lat)}, ${formatCoord(lng)}`;
+      mapChip.textContent = options.source === "currentLocation"
+        ? `Current location ${formatCoord(lat)}, ${formatCoord(lng)}`
+        : `Selected ${formatCoord(lat)}, ${formatCoord(lng)}`;
+      clearMessage();
+      if (shouldPersist) savePageState();
+    }
+
+    function parseCoordinates(raw) {
+      const normalized = raw
+        .trim()
+        .replace(/[()]/g, "")
+        .replace(/\s+/g, " ");
+      const match = normalized.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+      if (!match) return null;
+
+      const lat = Number(match[1]);
+      const lng = Number(match[2]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+      return { lat, lng };
+    }
+
+    function rangeRingLatLngs(center, innerRadiusMeters, outerRadiusMeters) {
+      const outer = circleLatLngs(center, outerRadiusMeters);
+      if (innerRadiusMeters <= 0) return [outer];
+
+      return [
+        outer,
+        circleLatLngs(center, innerRadiusMeters).reverse()
+      ];
+    }
+
+    function circleLatLngs(center, radiusMeters) {
+      return Array.from({ length: CIRCLE_SEGMENTS }, (_, index) => {
+        const bearing = (index / CIRCLE_SEGMENTS) * 360;
+        return destinationLatLng(center, radiusMeters, bearing);
+      });
+    }
+
+    function destinationLatLng(center, distanceMeters, bearingDegrees) {
+      const lat = Array.isArray(center) ? Number(center[0]) : Number(center.lat);
+      const lng = Array.isArray(center) ? Number(center[1]) : Number(center.lng);
+      const bearing = toRadians(bearingDegrees);
+      const angularDistance = distanceMeters / EARTH_RADIUS_METERS;
+      const startLat = toRadians(lat);
+      const startLng = toRadians(lng);
+
+      const endLat = Math.asin(
+        Math.sin(startLat) * Math.cos(angularDistance) +
+        Math.cos(startLat) * Math.sin(angularDistance) * Math.cos(bearing)
+      );
+      const endLng = startLng + Math.atan2(
+        Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(startLat),
+        Math.cos(angularDistance) - Math.sin(startLat) * Math.sin(endLat)
+      );
+
+      return [
+        toDegrees(endLat),
+        normalizeLng(toDegrees(endLng))
+      ];
+    }
+
+    function toRadians(value) {
+      return value * Math.PI / 180;
+    }
+
+    function toDegrees(value) {
+      return value * 180 / Math.PI;
+    }
+
+    function normalizeLng(value) {
+      return ((value + 540) % 360) - 180;
+    }
+
+    function formatCoord(value) {
+      return Number(value).toFixed(6).replace(/\.?0+$/, "");
+    }
+
+    function formatDistance(value) {
+      return Number(value).toLocaleString(undefined, {
+        maximumFractionDigits: 2
+      });
+    }
+
+    function showMessage(text) {
+      message.textContent = text;
+      message.classList.add("is-visible");
+    }
+
+    function clearMessage() {
+      message.textContent = "";
+      message.classList.remove("is-visible");
+    }
+
+    function restorePageState() {
+      const saved = loadPageState();
+      if (!saved) {
+        setMode(state.mode, { persist: false });
+        return;
+      }
+
+      state.color = isKnownColor(saved.color) ? saved.color : state.color;
+      const formState = saved.form || {};
+      nameInput.value = typeof formState.name === "string" ? formState.name : "";
+      coordinatesInput.value = typeof formState.coordinates === "string" ? formState.coordinates : "";
+      unitInput.value = units[formState.unit] ? formState.unit : unitInput.value;
+      radiusInput.value = typeof formState.radius === "string" ? formState.radius : "";
+      rangeMinInput.value = typeof formState.rangeMin === "string" ? formState.rangeMin : "";
+      rangeMaxInput.value = typeof formState.rangeMax === "string" ? formState.rangeMax : "";
+      setMode(saved.mode, { persist: false });
+
+      if (isValidLatLng(saved.lastSelected)) {
+        state.lastSelected = {
+          lat: Number(saved.lastSelected.lat),
+          lng: Number(saved.lastSelected.lng)
+        };
+        mapChip.textContent = `Selected ${formatCoord(state.lastSelected.lat)}, ${formatCoord(state.lastSelected.lng)}`;
+      }
+
+      state.entries = Array.isArray(saved.entries)
+        ? saved.entries.map(normalizeSavedEntry).filter(Boolean)
+        : [];
+      state.entries.forEach(drawEntry);
+      state.editingId = state.entries.some((entry) => entry.id === saved.editingId)
+        ? saved.editingId
+        : null;
+
+      if (isValidMapView(saved.view)) {
+        map.setView([Number(saved.view.lat), Number(saved.view.lng)], Number(saved.view.zoom), {
+          animate: false
+        });
+      } else if (state.entries.length) {
+        fitPlots();
+      }
+    }
+
+    function loadPageState() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function savePageState() {
+      try {
+        const center = map.getCenter();
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          version: 1,
+          mode: state.mode,
+          color: state.color,
+          editingId: state.editingId,
+          form: {
+            name: nameInput.value,
+            coordinates: coordinatesInput.value,
+            unit: unitInput.value,
+            radius: radiusInput.value,
+            rangeMin: rangeMinInput.value,
+            rangeMax: rangeMaxInput.value
+          },
+          lastSelected: state.lastSelected,
+          view: {
+            lat: center.lat,
+            lng: center.lng,
+            zoom: map.getZoom()
+          },
+          entries: state.entries.map(serializeEntry)
+        }));
+      } catch {
+        return;
+      }
+    }
+
+    function serializeEntry(entry) {
+      const saved = {
+        id: entry.id,
+        name: entry.name,
+        lat: entry.lat,
+        lng: entry.lng,
+        mode: entry.mode,
+        unit: entry.unit,
+        color: entry.color
+      };
+
+      if (entry.mode === "radius") {
+        saved.radius = entry.radius;
+      } else {
+        saved.rangeMin = entry.rangeMin;
+        saved.rangeMax = entry.rangeMax;
+      }
+
+      return saved;
+    }
+
+    function normalizeSavedEntry(entry) {
+      if (!entry || !isValidLatLng(entry)) return null;
+
+      const unit = units[entry.unit] ? entry.unit : "km";
+      const mode = entry.mode === "range" ? "range" : "radius";
+      const normalized = {
+        id: typeof entry.id === "string" ? entry.id : getId(),
+        name: typeof entry.name === "string" && entry.name.trim() ? entry.name.trim() : "Saved Plot",
+        lat: Number(entry.lat),
+        lng: Number(entry.lng),
+        mode,
+        unit,
+        color: isKnownColor(entry.color) ? entry.color : colors[0].value,
+        layers: []
+      };
+
+      if (mode === "radius") {
+        const radius = Number(entry.radius);
+        if (!Number.isFinite(radius) || radius <= 0) return null;
+        normalized.radius = radius;
+        normalized.radiusMeters = radius * units[unit].meters;
+      } else {
+        const rangeMin = Number(entry.rangeMin);
+        const rangeMax = Number(entry.rangeMax);
+        if (!Number.isFinite(rangeMin) || !Number.isFinite(rangeMax) || rangeMin < 0 || rangeMax <= 0 || rangeMin >= rangeMax) {
+          return null;
+        }
+        normalized.rangeMin = rangeMin;
+        normalized.rangeMax = rangeMax;
+        normalized.rangeMinMeters = rangeMin * units[unit].meters;
+        normalized.rangeMaxMeters = rangeMax * units[unit].meters;
+      }
+
+      return normalized;
+    }
+
+    function isKnownColor(value) {
+      return colors.some((color) => color.value === value);
+    }
+
+    function isValidLatLng(value) {
+      const lat = Number(value?.lat);
+      const lng = Number(value?.lng);
+      return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+    }
+
+    function isValidMapView(value) {
+      const zoom = Number(value?.zoom);
+      return isValidLatLng(value) && Number.isFinite(zoom) && zoom >= 0 && zoom <= 22;
+    }
+
+    function getId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+      return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function refreshIcons() {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+  </script>
+</body>
+</html>
